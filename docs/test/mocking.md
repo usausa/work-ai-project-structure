@@ -23,21 +23,23 @@
 
 ```csharp
 [Fact]
-public async Task QueryDataListReturnsMappedViews()
+public async Task ListFilesReturnsStorageEntries()
 {
     // Arrange
-    var accessor = Substitute.For<IDataAccessor>();
-    accessor.QueryDataListAsync().Returns(new List<DataEntity> { new() { Id = 1, Name = "Data-1" } });
-    var service = new DataService(accessor);
+    var storage = Substitute.For<IStorage>();
+    storage.ListAsync("data").Returns(["data/1.txt", "data/2.txt"]);
+    var service = new FileService(storage);
 
     // Act
-    var list = await service.QueryDataListAsync();
+    var list = await service.ListFilesAsync("data");
 
     // Assert
-    Assert.Single(list);
-    await accessor.Received(1).QueryDataListAsync();
+    Assert.Equal(2, list.Count);
+    await storage.Received(1).ListAsync("data");
 }
 ```
+
+なお、アクセサ(data-1)はソースジェネレータ生成の `sealed class` でありインターフェースモックの対象にしない。DB 境界のテストは `MockDbConnection`(後述)で行う。
 
 ### 手書きモック(振る舞いを持つもの)
 

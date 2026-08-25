@@ -192,7 +192,7 @@ public sealed class CacheProvider
         this.entries = entries;
     }
 
-    public static async ValueTask<CacheProvider> CreateAsync(IDataAccessor accessor, CancellationToken cancellationToken)
+    public static async ValueTask<CacheProvider> CreateAsync(DataAccessor accessor, CancellationToken cancellationToken)
     {
         var entries = await accessor.QueryEntriesAsync(cancellationToken);
         return new CacheProvider(entries.ToDictionary(static x => x.Key));
@@ -202,7 +202,7 @@ public sealed class CacheProvider
 
 ```csharp
 // ❌ 悪い例: コンストラクタ内で sync over async
-public CacheProvider(IDataAccessor accessor)
+public CacheProvider(DataAccessor accessor)
 {
     entries = accessor.QueryEntriesAsync(default).AsTask().Result;
 }

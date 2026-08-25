@@ -16,23 +16,23 @@
 
 ## 標準形
 
-各テストメソッドの本文を `// Arrange` / `// Act` / `// Assert` の3コメントで区切る。
+各テストメソッドの本文を `// Arrange` / `// Act` / `// Assert` の3コメントで区切る(`CreateProvider` は Helper セクションのファクトリ → test-5)。
 
 ```csharp
 [Fact]
-public async Task QueryDataFoundReturnsView()
+public async Task CountAsyncReturnsScalar()
 {
     // Arrange
-    var accessor = Substitute.For<IDataAccessor>();
-    accessor.QueryDataAsync(1).Returns(new DataEntity { Id = 1, Name = "Data-1" });
-    var service = new DataService(accessor);
+    await using var con = new MockDbConnection();
+    con.SetupCommand(static cmd => cmd.SetupResult(3));
+    await using var provider = CreateProvider(con);
+    var service = provider.GetRequiredService<DataService>();
 
     // Act
-    var view = await service.QueryDataAsync(1);
+    var count = await service.CountAsync(null);
 
     // Assert
-    Assert.NotNull(view);
-    Assert.Equal("Data-1", view.Name);
+    Assert.Equal(3, count);
 }
 ```
 
@@ -45,19 +45,20 @@ AAA コメントの行にシナリオ説明を書き足さない。説明が必�
 
 ```csharp
 [Fact]
-public async Task RegisterDataDuplicatedReturnsDuplicateStatus()
+public async Task UpdateAsyncWithoutAffectedRowsReturnsNotFound()
 {
     // Arrange
-    var accessor = Substitute.For<IDataAccessor>();
-    // 一意制約違反による重複エラーを模擬する
-    accessor.InsertDataAsync(Arg.Any<DataEntity>()).Returns(ValueTask.FromException<int>(new DuplicateKeyException()));
-    var service = new DataService(accessor);
+    await using var con = new MockDbConnection();
+    // 影響行数 0(対象行なし)を模擬する
+    con.SetupCommand(static cmd => cmd.SetupResult(0));
+    await using var provider = CreateProvider(con);
+    var service = provider.GetRequiredService<DataService>();
 
     // Act
-    var status = await service.RegisterDataAsync(CreateParameter());
+    var result = await service.UpdateAsync(1, "name", 100);
 
     // Assert
-    Assert.Equal(DataWriteStatus.Duplicate, status);
+    Assert.Equal(DataWriteStatus.NotFound, result);
 }
 ```
 

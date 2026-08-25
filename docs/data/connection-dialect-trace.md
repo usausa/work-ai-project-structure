@@ -24,7 +24,7 @@ DB 接続の生成・DB 方言差の吸収・SQL トレースを **DI 境界(`ID
 // Data
 var connectionString = builder.Configuration.GetConnectionString("Default");
 builder.Services.AddSingleton<IDbProvider>(new DelegateDbProvider(() => new SqliteConnection(connectionString)));
-builder.Services.AddDataAccessor();
+builder.Services.AddDataAccessors(typeof(DataAccessor).Assembly);
 ```
 
 ### 方言 — DelegateDialect
@@ -86,9 +86,10 @@ OpenTelemetry 側はトレース構成に `AddMiniDataProfilerInstrumentation()`
 
 ### TypeMap 調整
 
-DB とドライバの既定マッピングが合わない場合は `AddDataAccessor` の EngineOption で調整する。
+DB とドライバの既定マッピングが合わない場合は調整を掛ける。旧世代(2.x)は登録時の `EngineOption` で一括構成する(3.x 系は `[TypeMap]` / `[TypeHandler]` 属性による宣言に移行)。
 
 ```csharp
+// 2.x の構成例
 builder.Services.AddDataAccessor(static c =>
 {
     c.EngineOption.ConfigureTypeMap(static map =>
@@ -110,7 +111,7 @@ builder.Services.AddDataAccessor(static c =>
 
 | 対象 | 場所 |
 |---|---|
-| `IDbProvider` / `IDialect` / `AddDataAccessor` の登録 | `ApplicationExtensions` の Components 構成(host-1 / host-4)の Data 節 |
+| `IDbProvider` / `IDialect` / `AddDataAccessors` の登録 | `ApplicationExtensions` の Components 構成(host-1 / host-4)の Data 節 |
 | 接続文字列 | appsettings の `ConnectionStrings`(コードにハードコードしない) |
 | `ProfilerSetting`(SqlTrace トグル) | `Settings/`(config-4)。`Profiler` セクションからバインド(config-2) |
 

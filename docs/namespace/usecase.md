@@ -41,11 +41,11 @@ namespace Template.Services;
 
 public sealed class UserService
 {
-    private readonly IUserAccessor userAccessor;
+    private readonly UserAccessor userAccessor;
 
-    public UserService(IAccessorResolver<IUserAccessor> userAccessor)
+    public UserService(UserAccessor userAccessor)
     {
-        this.userAccessor = userAccessor.Accessor;
+        this.userAccessor = userAccessor;
     }
 
     public ValueTask<UserEntity?> QueryUserAsync(int id) =>

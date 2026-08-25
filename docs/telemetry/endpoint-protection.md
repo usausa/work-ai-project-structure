@@ -27,9 +27,11 @@ public static WebApplication MapEndpoints(this WebApplication app)
     if (app.Environment.IsDevelopment() || enableSwagger)
     {
         app.MapOpenApi();
-        app.UseSwaggerUI(static options =>
+
+        // NSwag UI (MapOpenApi が生成した仕様を参照)
+        app.UseSwaggerUi(static options =>
         {
-            options.SwaggerEndpoint("/openapi/v1.json", "App API v1");
+            options.DocumentPath = "/openapi/v1.json";
         });
     }
 
@@ -52,12 +54,15 @@ public static class RestrictExtensions
 {
     public static IApplicationBuilder UseWhenFrom(this IApplicationBuilder app, PathString path, RestrictSetting setting)
     {
+        // 判定はリクエスト毎に走るため、許可リストは登録時に一度だけパースする
+        var networks = setting.AllowedNetworks.Select(IPNetwork.Parse).ToArray();
+
         app.UseWhen(
             context => context.Request.Path.StartsWithSegments(path),
             branch => branch.Use(async (context, next) =>
             {
                 var remote = context.Connection.RemoteIpAddress;
-                if ((remote is null) || !setting.IsAllowed(remote))
+                if ((remote is null) || !IsAllowed(networks, remote))
                 {
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
                     return;
@@ -68,15 +73,28 @@ public static class RestrictExtensions
 
         return app;
     }
+
+    private static bool IsAllowed(IPNetwork[] networks, IPAddress remote)
+    {
+        foreach (var network in networks)
+        {
+            if (network.Contains(remote))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }
 ```
 
-許可リストは設定クラスに持ち、appsettings で環境毎に与える(値は例)。
+`IPNetwork` は `System.Net` のもの(.NET 8+)。許可リストは設定クラスに持ち、appsettings で環境毎に与える(値は例)。ローカルホストからのアクセスは IPv6(`::1`)で届くことがあるため、IPv4 と併せて許可する。
 
 ```json
 {
   "Restrict": {
-    "AllowedNetworks": ["127.0.0.1/32", "10.0.0.0/8", "192.0.2.0/24"]
+    "AllowedNetworks": ["127.0.0.1/32", "::1/128", "10.0.0.0/8", "192.0.2.0/24"]
   }
 }
 ```
@@ -85,9 +103,6 @@ public static class RestrictExtensions
 public sealed class RestrictSetting
 {
     public string[] AllowedNetworks { get; set; } = default!;
-
-    public bool IsAllowed(IPAddress address) =>
-        AllowedNetworks.Any(x => IPNetwork.Parse(x).Contains(address));
 }
 ```
 

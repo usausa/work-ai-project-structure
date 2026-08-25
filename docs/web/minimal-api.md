@@ -143,6 +143,7 @@ public static WebApplication MapEndpoints(this WebApplication app)
 ## バリエーションと使い分け
 
 - **匿名アクセス**: 認証系エンドポイント(login 等)はグループに `RequireRateLimiting` を掛けた上で、個別に `AllowAnonymous()` を付ける
+- **Mapper の独立クラス化**: 詰め替えを複数のエンドポイント・レイヤで共有する場合は、`Mapper` セクションではなく `Mappers/<Resource>Mapper.cs` の独立 static クラスへ昇格させる
 - **ファイル入出力**: アップロードは `DisableAntiforgery()` + `WithRequestTimeout()`、ダウンロードは `TypedResults.Stream(...)` を使う
 - **既存資産が Controller の場合**: Controller + Areas 方式(web-2)を代替として使用する。新規は Minimal API とする
 

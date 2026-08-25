@@ -17,21 +17,16 @@
 
 ### 基本形(`ComponentBase, IDisposable` + 遅延 Disposables)
 
-`CompositeDisposable` は遅延生成とし、破棄するものがないページにコストを掛けない。
+破棄リストは遅延生成とし、破棄するものがないページにコストを掛けない。
 
 ```csharp
-namespace Template.Components;
+namespace Template.Infrastructure.Components;
 
 public abstract class AppComponentBase : ComponentBase, IDisposable
 {
-    private CompositeDisposable? disposables;
+    private List<IDisposable>? disposables;
 
     protected ICollection<IDisposable> Disposables => disposables ??= [];
-
-    ~AppComponentBase()
-    {
-        Dispose(false);
-    }
 
     public void Dispose()
     {
@@ -41,9 +36,14 @@ public abstract class AppComponentBase : ComponentBase, IDisposable
 
     protected virtual void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && (disposables is not null))
         {
-            disposables?.Dispose();
+            foreach (var disposable in disposables)
+            {
+                disposable.Dispose();
+            }
+
+            disposables = null;
         }
     }
 }
@@ -65,7 +65,7 @@ protected override void OnInitialized()
 
 ### Hybrid 版(Execute / ExecuteAsync + BusyState ガード)
 
-Blazor Hybrid(maui-5)では、基本形に `IBusyState` による実行ガードを加える。実行中の再入(ボタン連打・多重イベント)を基底で防ぐ。
+Blazor Hybrid(maui-5)では、基本形に `IBusyState` による実行ガードを加える。実行中の再入(ボタン連打・多重イベント)を基底で防ぐ。破棄リストは Smart 系の `CompositeDisposable` を使い、ファイナライザ付きの Dispose パターンとする。
 
 ```csharp
 namespace Template.Views;
@@ -82,7 +82,7 @@ public abstract class AppComponentBase : ComponentBase, IDisposable
     [Inject]
     public required IBusyState BusyState { get; set; }
 
-    // Dispose パターンは基本形と同一(省略)
+    // Dispose パターン(ファイナライザ + disposables?.Dispose())は省略
 
     protected void Execute(Action func)
     {
@@ -141,7 +141,7 @@ private Task OnClickLoad() =>
 
 | 対象 | 場所 |
 |---|---|
-| AppComponentBase.cs | UI コンポーネントのルート直下(`Components/`。Hybrid では `Views/`)に1ファイル |
+| AppComponentBase.cs | `Infrastructure/Components/`(namespace-3。Blazor 標準の `Components/` は UI コンポーネント用に空ける)。Hybrid では `Views/` 直下に1ファイル |
 | 継承の宣言 | 各ページの `.razor` 先頭で `@inherits AppComponentBase`(`_Imports.razor` での一括指定は行わず、ページ毎に明示する) |
 
 ## バリエーションと使い分け

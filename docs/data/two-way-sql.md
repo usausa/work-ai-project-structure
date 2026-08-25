@@ -18,18 +18,19 @@ SQL は C# に埋め込まず、**そのまま SQL クライアントで実行�
 
 ### ファイル命名
 
-`Accessors/Sql/` 配下に **`<Interface名>.<メソッド名>.sql`** で置く。アクセサ(data-1)のメソッドと 1対1。
+`Accessors/Sql/` 配下に **`<クラス名>.<メソッド名>.sql`** で置く(メソッド名は `Async` サフィックスを含めそのまま)。アクセサ(data-1)のメソッドと 1対1。
 
 ```
 Accessors/
-├─ IDataAccessor.cs
+├─ DataAccessor.cs
 └─ Sql/
-   ├─ IDataAccessor.Count.sql
-   ├─ IDataAccessor.Query.sql
-   ├─ IDataAccessor.QueryPage.sql
-   ├─ IDataAccessor.Insert.sql
-   ├─ IDataAccessor.Update.sql
-   └─ IDataAccessor.Delete.sql
+   ├─ DataAccessor.Create.sql
+   ├─ DataAccessor.CountAsync.sql
+   ├─ DataAccessor.QueryAsync.sql
+   ├─ DataAccessor.QueryPageAsync.sql
+   ├─ DataAccessor.InsertAsync.sql
+   ├─ DataAccessor.UpdateAsync.sql
+   └─ DataAccessor.DeleteAsync.sql
 ```
 
 ### パラメータ — `/*@ param */ダミー値`
@@ -85,8 +86,8 @@ SELECT last_insert_rowid();
 
 | 対象 | 規約 |
 |---|---|
-| 置き場 | `Accessors/Sql/`(アクセサ interface と同じフォルダ配下) |
-| ファイル名 | `<Interface名>.<メソッド名>.sql`(1メソッド=1ファイル) |
+| 置き場 | `Accessors/Sql/`(アクセサクラスと同じフォルダ配下) |
+| ファイル名 | `<クラス名>.<メソッド名>.sql`(1メソッド=1ファイル) |
 | パラメータ名 | アクセサメソッドの引数名と一致させる |
 
 ## バリエーションと使い分け

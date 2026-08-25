@@ -142,7 +142,7 @@ public static IHostApplicationBuilder ConfigureOpenApi(this IHostApplicationBuil
 }
 ```
 
-公開は Development のみとし、UI が必要なら生成された仕様を Swagger UI から参照する。
+公開は Development のみとし、UI が必要なら生成された仕様を NSwag の Swagger UI(`NSwag.AspNetCore`)から参照する。
 
 ```csharp
 public static WebApplication MapEndpoints(this WebApplication app)
@@ -152,10 +152,10 @@ public static WebApplication MapEndpoints(this WebApplication app)
     {
         app.MapOpenApi();
 
-        // Enable Swagger UI to use MapOpenApi generated specification
-        app.UseSwaggerUI(static options =>
+        // NSwag UI (MapOpenApi が生成した仕様を参照)
+        app.UseSwaggerUi(static options =>
         {
-            options.SwaggerEndpoint("/openapi/v1.json", "Template API v1");
+            options.DocumentPath = "/openapi/v1.json";
         });
     }
 

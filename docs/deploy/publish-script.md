@@ -24,8 +24,6 @@
 <PropertyGroup Condition="'$(DeploySingleFile)'!=''">
   <PublishSingleFile>true</PublishSingleFile>
   <SelfContained>true</SelfContained>
-  <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-  <InvariantGlobalization>true</InvariantGlobalization>
 </PropertyGroup>
 
 <ItemGroup>
@@ -36,9 +34,9 @@
 | 設定 | 内容 |
 |---|---|
 | `PublishSingleFile` + `SelfContained` | 単一ファイル + ランタイム同梱。配置先に .NET のインストールを要求しない |
-| `IncludeNativeLibrariesForSelfExtract` | ネイティブライブラリも単一ファイルに含め、成果物を実行ファイル1つに保つ |
-| `InvariantGlobalization` | ICU 非依存にしてサイズと起動を軽くする。カルチャ依存の書式化が必要なアプリでは外す |
 | `appsettings.*.json` を `CopyToPublishDirectory="Never"` | 環境別設定は発行物に含めない。環境の切り替えは環境変数(deploy-2)と配置先での管理に寄せる |
+
+条件ブロックはこの2行を基本とする。ネイティブライブラリの同梱(`IncludeNativeLibrariesForSelfExtract`)やカルチャ非依存化(`InvariantGlobalization`)は必要なアプリでのみ追加する(→ バリエーション)。
 
 ### 発行スクリプト
 
@@ -101,12 +99,14 @@ dotnet publish ./App.Host/App.Host.csproj -c Release -r linux-x64 -o "${output}"
 ## バリエーションと使い分け
 
 - **ReadyToRun**: Windows 向けの発行でのみ `-p:PublishReadyToRun=true` を付け、起動時間を短縮する。サイズ増と天秤にかけ、Linux 常駐サービスでは付けない
-- **framework-dependent 発行**: ランタイムを統制済みの社内サーバ群に多数のアプリを同居させる場合のみ選択肢になる。既定は self-contained
+- **ネイティブライブラリの同梱**: SQLite 等のネイティブ依存を持つアプリでは `IncludeNativeLibrariesForSelfExtract` を追加し、ネイティブライブラリも単一ファイルに含める(起動時に一時ディレクトリへ自己解凍)。付けない場合、ネイティブライブラリは実行ファイルの隣に出力される
+- **InvariantGlobalization**: カルチャ依存の書式化・照合を使わないと言い切れる場合のみ `InvariantGlobalization` を追加し、ICU 非依存でサイズと起動を軽くする。適用実績は Blazor WASM クライアントのペイロード削減が主で、サーバ発行の既定には含めない
+- **framework-dependent 発行**: ランタイムを統制済みの社内サーバ群に多数のアプリを同居させる場合のみ選択肢になる。既定は self-contained。Windows クライアント(WPF 等)では `--no-self-contained` + ReadyToRun + `IncludeNativeLibrariesForSelfExtract` を組み合わせた単一ファイル配布の実績がある(.NET 導入済み端末向け)
 - **コンテナ配布**: コンテナイメージで配布する場合は単一ファイル化は不要で、本トピックの対象外
 
 ## アンチパターン
 
-- **csproj への `PublishSingleFile` 直書き(無条件)** — 開発時のビルド・テスト実行まで単一ファイル前提になり、ビルドが遅くなる。`DeploySingleFile` の有無で条件化する
+- **csproj への発行設定の直書き(無条件)** — `SelfContained` は通常のビルドにも効くため、開発時のビルド・テストまでランタイム同梱になり遅くなる。`DeploySingleFile` の有無で条件化する
 - **発行コマンドの口伝** — オプションを README や記憶に置くと成果物が人によってブレる。スクリプトに固定する
 - **出力先を消さずに発行** — `dotnet publish -o` は出力先をクリーンしないため、リネーム・削除済みの古いファイルが成果物に残留する
 - **環境別 appsettings の同梱** — `appsettings.Production.json` 等を発行物に含めると、環境の切り替えが成果物の差し替えになる。`CopyToPublishDirectory="Never"` を徹底する
