@@ -58,6 +58,32 @@ logger.InfoActionStart(action.Name);
 - 例外は `ILogger` の直後の引数 `Exception ex` として渡す(メッセージ文字列には埋め込まない)
 - メッセージは機能単位の区切りコメント(`// Startup` / `// Action` 等)でグルーピングする(structure-7 の「処理の種類単位のグルーピング」と同じ思想)
 
+### ログレベルの使い分け
+
+| レベル | 出す事象 | 例 |
+|---|---|---|
+| ERROR | 想定外の例外・継続不能(必ず `Exception` を渡しスタックトレースを残す) | 未知例外・接続不能で処理断念 |
+| WARN | **想定内の異常**(コードが想定して備えた事象。発生は異常だが処理は継続する) | 重複キーのスキップ・リトライ発生・不正データの読み飛ばし |
+| INFO | 業務イベントの節目 | 処理の開始 / 終了(+件数・elapsed)・状態変更・外部連携の重要な結果 |
+| DEBUG | 開発者のトレース | 送信 / 受信・生成 / 破棄(対で揃える)・分岐の判断材料 |
+
+- ERROR の出力箇所は**基盤部分**(グローバルハンドラ・ホスト層)が基本(guideline-1 の Fail-fast と対応)。FW・ライブラリの制約で下層から出すのは例外として許容し、中間のロジック層では直接扱わない
+- ログには特定に必要な識別子(ID・キー)を `key=[{value}]` で必ず含める。個人情報・秘匿値(トークン・パスワード・接続文字列)は出さない
+
+### Debug ログのコスト管理
+
+引数生成にコストがある Debug ログは、呼び出し側の `IsEnabled` ガードと定義側の `SkipEnabledCheck = true`(二重チェック回避)を対で使う。
+
+```csharp
+if (log.IsEnabled(LogLevel.Debug))
+{
+    log.DebugCheckElapsed(id, elapsed);
+}
+
+[LoggerMessage(Level = LogLevel.Debug, SkipEnabledCheck = true, Message = "Check. id=[{id}], elapsed=[{elapsed}]")]
+public static partial void DebugCheckElapsed(this ILogger logger, string id, TimeSpan elapsed);
+```
+
 ## 配置ルール
 
 `Log.cs` は一枚岩にせず、**名前空間(フォルダ)毎に分割配置**する。namespace はフォルダに一致させるため、同一アセンブリ内に複数の `Log` クラスが共存しても衝突しない(internal + 名前空間分離)。

@@ -111,6 +111,8 @@ public sealed class CommandDispatcher
 | Scoped | フレームワークがスコープを要求する場合のみ(Blazor の回路スコープで保持する認証状態等) |
 | Transient | 原則使わない |
 
+Scoped 依存(DbContext 等)を Singleton の Worker から使う場合は、フィールドに掴まず**実行1回ごとに `IServiceScopeFactory` でスコープを切って解決する**(captive dependency を作らない)。
+
 ## 配置ルール
 
 | 対象 | 場所 |

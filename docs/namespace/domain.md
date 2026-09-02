@@ -20,13 +20,17 @@
 
 ```
 Domain/
-├─ Code/       # コード値定数(static class + const)
+├─ Code/       # DB に格納されるコード値(static class + const。1 区分 = 1 クラス)
 │  ├─ AlertLevel.cs
 │  └─ UserType.cs
-├─ Logic/      # I/O 非依存の純粋ロジック
+├─ Enums/      # DB に保存しないアプリ内の論理値(enum + 同一ファイル拡張)
+├─ Logic/      # I/O 非依存の純粋ロジック(1 業務概念 = 1 クラス)
 │  └─ PriceLogic.cs
-└─ Length.cs   # 桁数定数の集約
+├─ Length.cs   # 桁数定数の集約
+└─ Pattern.cs  # 書式の正規表現(必要に応じ MaxCount / SpecialDate 等の横断定数ホルダを固定名で追加)
 ```
+
+Domain は **Models 型(Entity / View / Parameter)に依存しない**。入力はプリミティブ(値・`ReadOnlySpan<byte>` 等)で受け、Models との接着は Service / ViewModel / Converter 側の責務とする。DI・I/O が要る共通処理は Domain ではなく Usecase 層の部品に置く(namespace-6)。
 
 ### Domain/Code — コード値は enum ではなく static class + const
 
@@ -71,14 +75,17 @@ public static class UserType
 }
 ```
 
-### enum で良いケース
+Code クラスの規約:
 
-**アプリ内で閉じる状態**は enum で表現してよい。
+- クラス命名は、種別なら複数形(`~Types` / `~Codes`)、状態カラムなら単数(`~State` / `~Status` / `~Level`)
+- 判定ヘルパーを値定義と同居させ、**生のコード値比較を Domain の外から排除する**
+- SQL の IN 条件など**別表現への変換(`As~`)も Code クラスに置き**、条件配列は `private static readonly` で事前計算する(呼び出し毎に new しない)
 
-- DB・API 境界に出ない画面状態・接続状態などのステート表現
-- フレームワークが enum を要求する箇所
+### Domain/Enums — アプリ内で閉じる論理値
 
-境界を跨ぐ(DB に保存する・API で送る)値になった時点で `Domain/Code` の const へ移す。
+**DB に保存しない**分岐・画面制御用の値は C# enum(1 概念 = 1 enum)で `Domain/Enums/` に置き、振る舞いが要るときは**同一ファイル内の `XxxExtensions`** に `this` 拡張で添える。
+
+境界を跨ぐ(DB に保存する・API で送る)値になった時点で `Domain/Code` の const へ移す。フレームワークが要求する enum はその利用箇所のレイヤに置いてよい。
 
 ### Domain/Logic — 純粋ロジック
 
@@ -96,9 +103,16 @@ public static class PriceLogic
 
 入出力が引数と戻り値だけなので、テストは AAA の数行で書ける(test-1)。現在時刻のような環境依存値は引数で受け、取得は上位に任せる(`Providers` → namespace-1)。
 
-### Length — 桁数定数の集約
+Logic クラスの規約:
 
-入力制限・検証・DB 定義で共有する桁数を `Length` クラスに集約する。
+- **1 つの業務概念(承認・期限計算・判別・生データ解析など)= 1 つの `static class`**、1 メソッド = 1 判定 or 1 計算とし、式形式 + switch 式中心で書く
+- メソッド命名の語彙: `Is~` / `Can~`(判定)、`Calc~`(計算)、`Convert~`(コード↔表示・型)、`Extract~`(生データ→値)、`Normalize~`(正規化)、`As~`(別表現へ)、`Of~` / `From~`(別値→コード値)
+- 不変 lookup は `static readonly` で事前計算する
+- 判定が複雑化したら `Code` の static メソッドから `Logic` のクラスへ昇格させる
+
+### 横断定数ホルダ — Length / Pattern 等(桁・書式の唯一の正)
+
+入力制限・検証・DB 定義で共有する値を固定名のクラスに集約する。`Length`(桁数 const int。導出定数可)/ `Pattern`(書式の正規表現)を基本とし、必要に応じ `MaxCount` / `SpecialDate`(番兵値)等を追加する。**検証属性・バリデータ・UI の MaxLength はここだけを参照**し、桁・書式を二重定義しない。
 
 ```csharp
 namespace Template.Domain;
@@ -111,14 +125,19 @@ public static class Length
 }
 ```
 
+### ValueObject(例外的少数)
+
+まず Code + Logic で表す。**複合値に解釈ルールがあるときだけ** `readonly struct` にする(`IEquatable<T>` + 演算子 + `Parse` + `None` 等の static readonly インスタンス)。
+
 ## 配置ルール
 
 | 対象 | 場所 |
 |---|---|
-| コード値定数 | `Domain/Code/`(値種別毎に1クラス) |
-| 純粋ロジック | `Domain/Logic/` |
-| 桁数定数 | `Domain/Length.cs` |
-| アプリ内で閉じる enum | 利用箇所のレイヤ(`State` / `Models` 等) |
+| コード値定数 | `Domain/Code/`(1 区分 = 1 クラス) |
+| アプリ内で閉じる enum | `Domain/Enums/`(enum + 同一ファイル拡張) |
+| 純粋ロジック | `Domain/Logic/`(1 業務概念 = 1 クラス) |
+| 横断定数ホルダ | `Domain/Length.cs` / `Pattern.cs` 等(固定名) |
+| 汎用ユーティリティ(LINQ / Span / null 安全の拡張) | 業務知識ではないため Domain の**外**(Infrastructure 等) |
 | Core 分離構成(solution-1) | `Domain` は Core プロジェクト側 |
 
 依存方向: `Domain` は BCL 以外を参照しない。`Models` / `Services` / `Usecase` / `Endpoints` から参照される側であり、逆参照しない。
