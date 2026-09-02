@@ -3,7 +3,7 @@
 既存プロジェクト群から蒸留した .NET アプリケーションのアーキテクチャ規約集。
 トピックカタログと決定事項の経緯は [TOPICS.md](TOPICS.md) にある(分類 = フォルダ、トピック = 1ファイル)。
 ルート直下の `.editorconfig` / `Directory.Build.props` / `Analyzers.ruleset` は正典として管理する実物。
-本リポジトリは template 群(template-*)の規約正典であり、template-aidd(usausa/template-spec)の上流。決定(TOPICS.md)の追加・変更時は template-aidd へライブラリ中立の規律のみ粒度変換して反映する(統合はしない)。
+**本リポジトリは凍結**: 内容は usausa/template-spec(2 段プラグイン構成: aidd-dotnet / aidd-smart)へ統合され、以後の改稿はそちらで行う。テンプレ群(template-*)が参照する正典実物(Analyzers.ruleset / .editorconfig)の新しい置き場も統合先となる。
 
 ## 索引
 
